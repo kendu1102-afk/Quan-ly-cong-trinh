@@ -67,7 +67,7 @@ export function Gantt({ nam, hang }: { nam: number; hang: { ten: string; tu?: st
   if (!co.length) return <div className="p-6 text-center text-slate-500">Chưa có ngày khởi công/hoàn thành để vẽ tiến độ</div>
   const vi = (s: string) => Math.min(1, Math.max(0, (Date.parse(s) - d0) / tot)) * 100
   const hom = Date.now(); const homPc = hom >= d0 && hom <= d1 ? ((hom - d0) / tot) * 100 : null
-  const mau = (t: string) => (t === 'hoan_thanh' ? MAU_BD.luc : t === 'tam_dung' ? MAU_BD.xam : MAU_BD.xanh)
+  const mau = (t: string) => (t === 'hoan_thanh' || t === 'ket_thuc_bao_hanh' ? MAU_BD.luc : t === 'dang_bao_hanh' ? MAU_BD.cam : t === 'tam_dung' || t === 'chuan_bi' ? MAU_BD.xam : MAU_BD.xanh)
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[640px]">
@@ -85,9 +85,10 @@ export function Gantt({ nam, hang }: { nam: number; hang: { ten: string; tu?: st
           )
         })}
         <div className="ml-36 mt-2 flex gap-4 text-xs text-slate-600">
-          <span><i className="mr-1 inline-block h-3 w-3 rounded" style={{ background: MAU_BD.xanh }} />Đang thực hiện</span>
+          <span><i className="mr-1 inline-block h-3 w-3 rounded" style={{ background: MAU_BD.xanh }} />Đang thi công</span>
+          <span><i className="mr-1 inline-block h-3 w-3 rounded" style={{ background: MAU_BD.cam }} />Đang bảo hành</span>
           <span><i className="mr-1 inline-block h-3 w-3 rounded" style={{ background: MAU_BD.luc }} />Hoàn thành</span>
-          <span><i className="mr-1 inline-block h-3 w-3 rounded" style={{ background: MAU_BD.xam }} />Tạm dừng</span>
+          <span><i className="mr-1 inline-block h-3 w-3 rounded" style={{ background: MAU_BD.xam }} />Chuẩn bị / tạm dừng</span>
           <span><i className="mr-1 inline-block h-3 w-px bg-red-400" />Hôm nay</span>
         </div>
       </div>

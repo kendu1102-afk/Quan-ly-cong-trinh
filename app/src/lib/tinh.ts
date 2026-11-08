@@ -34,8 +34,13 @@ export const CHUNG_TU: Record<string, string> = {
   co_hoa_don: 'Có hóa đơn/chứng từ', hdkv: 'HĐKV', khong_chung_tu: 'Không chứng từ',
 }
 export const TRANG_THAI: Record<string, string> = {
-  dang_thuc_hien: 'Đang thực hiện', tam_dung: 'Tạm dừng', hoan_thanh: 'Hoàn thành',
+  chuan_bi: 'Chuẩn bị', dang_thuc_hien: 'Đang thi công', tam_dung: 'Tạm dừng', hoan_thanh: 'Đã hoàn thành',
+  dang_bao_hanh: 'Đang bảo hành', ket_thuc_bao_hanh: 'Đã kết thúc bảo hành',
 }
+/** Các trạng thái đã xong thi công: không còn cảnh báo hết hạn hợp đồng / chi phí */
+export const DA_XONG_THI_CONG = ['hoan_thanh', 'dang_bao_hanh', 'ket_thuc_bao_hanh']
+export const loaiTT = (t: string): 'ok' | 'dat' | 'xam' | 'xanh' =>
+  t === 'hoan_thanh' || t === 'ket_thuc_bao_hanh' ? 'ok' : t === 'dang_bao_hanh' ? 'dat' : t === 'tam_dung' || t === 'chuan_bi' ? 'xam' : 'xanh'
 
 /** Số ngày còn lại tính từ `homNayStr` đến `den` (cùng dạng yyyy-mm-dd). 0 = hôm nay, âm = đã quá hạn. */
 export const soNgayConLai = (den: string, homNayStr: string = homNay()): number => {

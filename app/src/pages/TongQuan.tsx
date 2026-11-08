@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useDuLieu } from '../lib/dulieu'
 import { useCT } from '../lib/ct'
-import { fmtNgay, fmtSo, fmtTien, homNay, NGUONG_HET_HAN_NGAY, so, tong } from '../lib/tinh'
+import { DA_XONG_THI_CONG, fmtNgay, fmtSo, fmtTien, homNay, NGUONG_HET_HAN_NGAY, so, tong } from '../lib/tinh'
+import { hanBaoHanh, NGUONG_BAO_HANH_NGAY } from '../lib/hopdong'
 import { hanHopDong } from '../lib/han'
 import { Dang, Huy, The, TieuDe } from '../components/ui'
 import { useCanhBao } from '../components/CanhBao'
@@ -11,7 +12,9 @@ import ChonCongTrinh from '../components/ChonCongTrinh'
 
 type TQ = { cong_trinh_id: string; ten: string; luu_tru: boolean; trang_thai: string; gia_tri_hop_dong: number; vt_tong: number; cp_tong: number
   so_hop_dong?: string; ngay_hoan_thanh_dk?: string | null; ngay_ky_bb_ban_giao?: string | null
-  tong_thanh_toan?: number; chua_thanh_toan?: number; gia_tri_thuc_hien?: number }
+  tong_thanh_toan?: number; chua_thanh_toan?: number; gia_tri_thuc_hien?: number; tong_da_nhan?: number
+  ngay_hoan_thanh_thuc_te?: string | null; bao_hanh_ty_le?: number; bao_hanh_da_hoan_tra?: number; ngay_bat_dau_bao_hanh?: string | null
+  thoi_han_bao_hanh_thang?: number | null; bao_hanh_trang_thai?: string; gia_tri_quyet_toan?: number | null }
 export const NGUONG_CANH_BAO_CHI_PHI = 70   // % chi phí so với giá trị hợp đồng
 
 export default function TongQuan() {
@@ -27,7 +30,7 @@ export default function TongQuan() {
   const hd = (q.data ?? []).filter((x) => !x.luu_tru)
   // Công trình đang thực hiện mà tổng chi phí đã đạt từ 70% giá trị hợp đồng trở lên
   const canhBaoCP = hd
-    .filter((x) => x.trang_thai !== 'hoan_thanh' && so(x.gia_tri_hop_dong) > 0)
+    .filter((x) => !DA_XONG_THI_CONG.includes(x.trang_thai) && so(x.gia_tri_hop_dong) > 0)
     .map((x) => ({ ...x, tyle: (so(x.cp_tong) / so(x.gia_tri_hop_dong)) * 100 }))
     .filter((x) => x.tyle >= NGUONG_CANH_BAO_CHI_PHI)
     .sort((a, b) => b.tyle - a.tyle)
@@ -36,7 +39,8 @@ export default function TongQuan() {
     .map((x) => ({ ...x, han: hanHopDong(x, hom) }))
     .filter((x) => x.han && x.han.ngay <= NGUONG_HET_HAN_NGAY)
     .sort((a, b) => a.han!.ngay - b.han!.ngay)
-  const tongHD = tong(hd.map((x) => so(x.gia_tri_hop_dong))); const daTT = tong(hd.map((x) => so(x.tong_thanh_toan))); const chuaTT = tong(hd.map((x) => so(x.chua_thanh_toan)))
+  const baoHanh = hd.map((x) => ({ ...x, bh: hanBaoHanh(x, hom) })).filter((x) => x.bh).sort((a, b) => a.bh!.ngay - b.bh!.ngay)
+  const tongHD = tong(hd.map((x) => so(x.gia_tri_hop_dong))); const daTT = tong(hd.map((x) => so(x.tong_da_nhan ?? x.tong_thanh_toan))); const chuaTT = tong(hd.map((x) => so(x.chua_thanh_toan)))
   const vao = (dich: 'nhap-vt' | 'chi-phi' | 'hoan-thanh') => {
     const dang = ds.filter((c) => !c.luu_tru)
     if (dang.length === 1) { chon(dang[0].id); nav(`/ct/${dang[0].id}/${dich}`) } else setChonDich(dich)
@@ -53,7 +57,7 @@ export default function TongQuan() {
       {q.dangTai ? <Dang /> : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="kpi"><div className="text-sm text-slate-600">Tổng giá trị hợp đồng</div><div className="text-xl font-bold num text-brand">{fmtTien(tongHD)}</div></div>
-          <div className="kpi"><div className="text-sm text-slate-600">Tổng giá trị đã thanh toán</div><div className="text-xl font-bold num text-ok">{fmtTien(daTT)}</div>{tongHD > 0 && <div className="text-xs text-slate-500 num">{((daTT / tongHD) * 100).toFixed(1)}% giá trị hợp đồng</div>}</div>
+          <div className="kpi"><div className="text-sm text-slate-600">Tổng giá trị đã thanh toán <span className="text-xs">(gồm tạm ứng)</span></div><div className="text-xl font-bold num text-ok">{fmtTien(daTT)}</div>{tongHD > 0 && <div className="text-xs text-slate-500 num">{((daTT / tongHD) * 100).toFixed(1)}% giá trị hợp đồng</div>}</div>
           <div className="kpi"><div className="text-sm text-slate-600">Tổng giá trị chưa thanh toán</div><div className={`text-xl font-bold num ${chuaTT < 0 ? 'text-bad' : 'text-warn'}`}>{fmtTien(chuaTT)}</div>{tongHD > 0 && <div className="text-xs text-slate-500 num">{((chuaTT / tongHD) * 100).toFixed(1)}% giá trị hợp đồng</div>}</div>
           <div className="kpi"><div className="text-sm text-slate-600">Công trình đang quản lý</div><div className="text-2xl font-bold num text-brand">{hd.length}</div></div>
           <div className="kpi"><div className="text-sm text-slate-600">Tổng vật tư đã nhập</div><div className="text-xl font-bold num text-brand">{fmtTien(tong(hd.map((x) => so(x.vt_tong))))}</div></div>
@@ -68,6 +72,21 @@ export default function TongQuan() {
               <Link key={x.cong_trinh_id} to={`/ct/${x.cong_trinh_id}/thong-tin`} className={`block rounded-xl p-3 ${x.han!.loai === 'vuot' ? 'bg-red-50 ring-1 ring-red-300' : 'bg-amber-50 ring-1 ring-amber-300'}`}>
                 <div className="flex items-start justify-between gap-2"><div className="font-extrabold text-brand">🏗️ {x.ten}</div><Huy loai={x.han!.loai}>{x.han!.chu}</Huy></div>
                 <div className="mt-1 text-sm">{x.so_hop_dong ? <>Hợp đồng số <b>{x.so_hop_dong}</b> · </> : null}Ngày hoàn thành theo hợp đồng: <b className="num">{fmtNgay(x.ngay_hoan_thanh_dk)}</b></div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </The>
+      <The>
+        <h3 className="mb-2 text-lg font-bold text-brand">🛡 Bảo hành sắp hết hạn (còn {NGUONG_BAO_HANH_NGAY} ngày trở xuống)</h3>
+        {!baoHanh.length ? <p className="text-slate-500">Hiện không có công trình nào sắp hết hạn bảo hành.</p> : (
+          <div className="space-y-2">
+            {baoHanh.map((x) => (
+              <Link key={x.cong_trinh_id} to={`/ct/${x.cong_trinh_id}/thong-tin`} className={`block rounded-xl p-3 ${x.bh!.loai === 'vuot' ? 'bg-red-50 ring-1 ring-red-300' : 'bg-amber-50 ring-1 ring-amber-300'}`}>
+                <div className="flex items-start justify-between gap-2"><div className="font-extrabold text-brand">🏗️ {x.ten}</div><Huy loai={x.bh!.loai}>{x.bh!.chu}</Huy></div>
+                <div className="mt-1 text-sm">Ngày hoàn thành bảo hành: <b className="num">{fmtNgay(x.bh!.ketThuc)}</b></div>
+                {x.bh!.giuLai > 0 ? <div className="text-sm">Tiền bảo hành đang bị giữ lại: <b className="num text-warn">{fmtTien(x.bh!.giuLai)} đ</b> — chuẩn bị hồ sơ đề nghị hoàn trả</div>
+                  : x.bh!.ngay < 0 ? <div className="text-sm text-slate-600">Nên chuyển tình trạng sang “Đã kết thúc bảo hành”.</div> : null}
               </Link>
             ))}
           </div>

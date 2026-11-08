@@ -119,6 +119,10 @@ select c.id as cong_trinh_id, coalesce(sum(t.gia_tri), 0) as tong_thanh_toan, co
 from cong_trinh c left join thanh_toan t on t.cong_trinh_id = c.id group by c.id;
 grant select on public.v_tien_do_thuc_hien, public.v_thanh_toan_tong to authenticated;
 
+-- chỉ tạo lại view nếu tệp 07 (bản view mới hơn) chưa được chạy
+do $mig$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'v_tong_quan_cong_trinh' and column_name = 'tong_da_nhan') then
+    execute $fn$
 create or replace view public.v_tong_quan_cong_trinh with (security_invoker = true) as
 select c.id as cong_trinh_id, c.ten, c.chu_dau_tu, c.nam, c.trang_thai, c.luu_tru,
        c.gia_tri_hop_dong, c.ngay_khoi_cong, c.ngay_hoan_thanh_dk,
@@ -140,6 +144,9 @@ left join (select cong_trinh_id, sum(so_tien) tong,
            from chi_phi where not da_xoa group by 1) k on k.cong_trinh_id = c.id
 left join public.v_tien_do_thuc_hien td on td.cong_trinh_id = c.id
 left join public.v_thanh_toan_tong tt on tt.cong_trinh_id = c.id;
+    $fn$;
+  end if;
+end $mig$;
 
 -- Sao lưu: thêm 2 bảng mới
 create or replace function public.tao_du_lieu_sao_luu() returns jsonb
@@ -160,6 +167,9 @@ $$;
 revoke execute on function public.tao_du_lieu_sao_luu() from public, anon, authenticated;
 
 -- Phục hồi sao lưu: nhận thêm 2 bảng mới
+do $mig$ begin
+  if coalesce(position('tam_ung_ty_le' in pg_get_functiondef(to_regprocedure('public.phuc_hoi_sao_luu(jsonb)'))), 0) = 0 then
+    execute $fn$
 create or replace function public.phuc_hoi_sao_luu(data jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare n_ct int; n_vt int; n_pn int; n_cp int; n_pq int; n_tep int; n_dm int; n_hm int; n_tt int;
@@ -251,6 +261,9 @@ begin
   return jsonb_build_object('cong_trinh', n_ct, 'vat_tu_mau', n_vt, 'phieu_nhap_vt', n_pn,
                             'chi_phi', n_cp, 'phan_quyen', n_pq, 'tep_dinh_kem', n_tep, 'danh_muc_vat_tu', n_dm, 'hang_muc_hop_dong', n_hm, 'thanh_toan', n_tt);
 end $$;
+    $fn$;
+  end if;
+end $mig$;
 
 -- Đồng bộ tức thời
 do $$ declare t text; begin

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useCT } from '../lib/ct'
-import { fmtTien, TRANG_THAI } from '../lib/tinh'
+import { fmtTien, loaiTT, TRANG_THAI } from '../lib/tinh'
 import { Huy, Modal, Rong, o } from './ui'
 
 /** Bảng chọn công trình (thay cho ô chọn ở đầu trang): bấm vào công trình là vào thẳng */
@@ -17,7 +17,7 @@ export default function ChonCongTrinh({ tieuDe, dong, chon }: { tieuDe: string; 
         {!dang.length && <Rong t="Chưa có công trình nào đang quản lý, hoặc bạn chưa được cấp quyền." />}
         {loc.map((c) => (
           <button key={c.id} type="button" onClick={() => chon(c.id)} className="block w-full the rounded-2xl text-left !p-3 active:bg-amber-50">
-            <div className="flex items-start justify-between gap-2"><b className="text-brand">{c.ten}</b><Huy loai={c.trang_thai === 'hoan_thanh' ? 'ok' : c.trang_thai === 'tam_dung' ? 'xam' : 'xanh'}>{TRANG_THAI[c.trang_thai]}</Huy></div>
+            <div className="flex items-start justify-between gap-2"><b className="text-brand">{c.ten}</b><Huy loai={loaiTT(c.trang_thai)}>{TRANG_THAI[c.trang_thai]}</Huy></div>
             <div className="text-sm text-slate-600">{c.chu_dau_tu}{c.dia_diem ? ' · ' + c.dia_diem : ''}</div>
             <div className="text-sm num text-slate-500">Hợp đồng {fmtTien(c.gia_tri_hop_dong)} đ · Năm {c.nam}</div>
           </button>

@@ -367,4 +367,56 @@ select t.eq((select tong_thanh_toan from v_tong_quan_cong_trinh where ten='Cầu
 select phuc_hoi_sao_luu((select j from bk3));
 select t.eq((select count(*) from hang_muc_hop_dong),3::bigint,'phục hồi lần 2 không nhân đôi hạng mục');
 
+-- ===== 15. Kế toán GĐ1: hợp đồng mở rộng, tạm ứng, bàn giao, bảo hành, 5 trạng thái =====
+select t.as_user('00000000-0000-0000-0000-0000000000a1');
+update cong_trinh set gia_tri_hop_dong=2000000000, ma_so_thue_cdt='0101234567-001', tam_ung_ty_le=15, tam_ung_thuc_nhan=300000000, ngay_nhan_tam_ung='2026-01-15',
+  ngay_ky_bb_ban_giao='2026-01-31', bao_hanh_ty_le=5, thoi_han_bao_hanh_thang=1, ngay_bat_dau_bao_hanh=null, bao_hanh_da_hoan_tra=0, gia_tri_quyet_toan=null where ten='Cầu A';
+select t.eq((select tam_ung_theo_hd from v_tong_quan_cong_trinh where ten='Cầu A')::numeric,300000000::numeric,'tạm ứng theo hợp đồng = 15% × 2 tỷ (tự tính)');
+select t.eq((select bao_hanh_tien from v_tong_quan_cong_trinh where ten='Cầu A')::numeric,100000000::numeric,'tiền bảo hành = 5% × 2 tỷ (tự tính)');
+select t.eq((select bao_hanh_giu_lai from v_tong_quan_cong_trinh where ten='Cầu A')::numeric,100000000::numeric,'tiền đang giữ lại bảo hành = tiền bảo hành − đã hoàn trả');
+select t.eq((select ngay_bat_dau_bao_hanh::text from v_tong_quan_cong_trinh where ten='Cầu A'),'2026-01-31','chưa nhập ngày bắt đầu bảo hành → lấy ngày ký biên bản nghiệm thu bàn giao');
+select t.eq((select ngay_ket_thuc_bao_hanh::text from v_tong_quan_cong_trinh where ten='Cầu A'),'2026-02-28','ngày hết bảo hành 31/01 + 1 tháng = 28/02 (cuối tháng)');
+select t.eq((select tong_da_nhan from v_tong_quan_cong_trinh where ten='Cầu A')::numeric,(300000000+550000000)::numeric,'tổng đã nhận = tạm ứng thực nhận + các lần thanh toán');
+select t.eq((select chua_thanh_toan from v_tong_quan_cong_trinh where ten='Cầu A')::numeric,(2000000000-300000000-550000000)::numeric,'chưa thanh toán = hợp đồng − tạm ứng − thanh toán');
+update cong_trinh set gia_tri_quyet_toan=1900000000 where ten='Cầu A';
+select t.eq((select chua_thanh_toan from v_tong_quan_cong_trinh where ten='Cầu A')::numeric,(1900000000-850000000)::numeric,'có giá trị quyết toán → chưa thanh toán tính theo quyết toán');
+update cong_trinh set gia_tri_hop_dong=2200000000 where ten='Cầu A';
+select t.eq((select tam_ung_theo_hd||'|'||bao_hanh_tien from v_tong_quan_cong_trinh where ten='Cầu A'),'330000000|110000000','sửa giá trị hợp đồng → tạm ứng, bảo hành tự tính lại');
+select t.eq((select count(*)||'|'||sum(gia_tri) from thanh_toan where cong_trinh_id='11111111-0000-0000-0000-000000000001'),'2|550000000','sửa giá trị hợp đồng KHÔNG làm mất dữ liệu thanh toán thực tế');
+select t.eq((select tam_ung_thuc_nhan from cong_trinh where ten='Cầu A')::numeric,300000000::numeric,'tạm ứng thực nhận giữ nguyên khi sửa hợp đồng');
+update cong_trinh set bao_hanh_da_hoan_tra=30000000 where ten='Cầu A';
+select t.eq((select bao_hanh_giu_lai from v_tong_quan_cong_trinh where ten='Cầu A')::numeric,80000000::numeric,'hoàn trả 30tr → còn giữ 80tr');
+update cong_trinh set bao_hanh_da_hoan_tra=200000000 where ten='Cầu A';
+select t.eq((select bao_hanh_giu_lai from v_tong_quan_cong_trinh where ten='Cầu A')::numeric,0::numeric,'hoàn trả nhiều hơn → số giữ lại không âm');
+update cong_trinh set ngay_bat_dau_bao_hanh='2028-02-29', thoi_han_bao_hanh_thang=12, bao_hanh_da_hoan_tra=0 where ten='Cầu A';
+select t.eq((select ngay_ket_thuc_bao_hanh::text from v_tong_quan_cong_trinh where ten='Cầu A'),'2029-02-28','29/02 năm nhuận + 12 tháng = 28/02 năm sau');
+select t.eq((select ngay_ket_thuc_bao_hanh is null from v_tong_quan_cong_trinh where ten='Đường B'),true,'chưa có ngày bàn giao/thời hạn → chưa có ngày hết bảo hành');
+-- ràng buộc
+select t.fails($q$update cong_trinh set tam_ung_ty_le=101 where ten='Cầu A'$q$,'tỷ lệ tạm ứng > 100%');
+select t.fails($q$update cong_trinh set tam_ung_ty_le=-1 where ten='Cầu A'$q$,'tỷ lệ tạm ứng âm');
+select t.fails($q$update cong_trinh set bao_hanh_ty_le=150 where ten='Cầu A'$q$,'tỷ lệ bảo hành > 100%');
+select t.fails($q$update cong_trinh set thoi_han_bao_hanh_thang=300 where ten='Cầu A'$q$,'thời hạn bảo hành quá 240 tháng');
+select t.fails($q$update cong_trinh set bao_hanh_da_hoan_tra=-1 where ten='Cầu A'$q$,'tiền bảo hành hoàn trả âm');
+select t.fails($q$update cong_trinh set gia_tri_quyet_toan=-5 where ten='Cầu A'$q$,'giá trị quyết toán âm');
+select t.fails($q$update cong_trinh set tam_ung_thuc_nhan=-5 where ten='Cầu A'$q$,'tạm ứng thực nhận âm');
+select t.fails($q$update cong_trinh set bao_hanh_trang_thai='xyz' where ten='Cầu A'$q$,'trạng thái giải ngân bảo hành không hợp lệ');
+select t.fails($q$update cong_trinh set ma_so_thue_cdt='12345' where ten='Cầu A'$q$,'mã số thuế sai định dạng (5 số)');
+select t.fails($q$update cong_trinh set ma_so_thue_cdt='0101234567-1' where ten='Cầu A'$q$,'mã số thuế chi nhánh sai định dạng');
+select t.eq(t.cnt($q$update cong_trinh set ma_so_thue_cdt='0101234567' where ten='Cầu A'$q$),1::bigint,'mã số thuế 10 số hợp lệ');
+select t.fails($q$update cong_trinh set trang_thai='xyz' where ten='Cầu A'$q$,'trạng thái công trình không hợp lệ');
+select t.eq(t.cnt($q$update cong_trinh set trang_thai='chuan_bi' where ten='Đường B'$q$),1::bigint,'trạng thái mới: Chuẩn bị');
+select t.eq(t.cnt($q$update cong_trinh set trang_thai='dang_bao_hanh' where ten='Đường B'$q$),1::bigint,'trạng thái mới: Đang bảo hành');
+select t.eq(t.cnt($q$update cong_trinh set trang_thai='ket_thuc_bao_hanh' where ten='Đường B'$q$),1::bigint,'trạng thái mới: Đã kết thúc bảo hành');
+update cong_trinh set trang_thai='dang_thuc_hien' where ten='Đường B';
+select t.as_user('00000000-0000-0000-0000-0000000000b1');
+select t.eq(t.cnt($q$update cong_trinh set tam_ung_ty_le=50, bao_hanh_ty_le=50, gia_tri_quyet_toan=1 where ten='Cầu A'$q$),0::bigint,'kế toán không sửa được tạm ứng/bảo hành/quyết toán');
+-- sao lưu, phục hồi
+select t.as_user('00000000-0000-0000-0000-0000000000a1');
+create temp table bk4 as select xuat_sao_luu() as j; grant all on bk4 to authenticated;
+update cong_trinh set tam_ung_ty_le=0, tam_ung_thuc_nhan=0, bao_hanh_ty_le=0, gia_tri_quyet_toan=null, ma_so_thue_cdt='', thoi_han_bao_hanh_thang=null where ten='Cầu A';
+select phuc_hoi_sao_luu((select j from bk4));
+select t.eq((select tam_ung_ty_le::int||'|'||tam_ung_thuc_nhan::bigint||'|'||bao_hanh_ty_le::int||'|'||gia_tri_quyet_toan::bigint||'|'||ma_so_thue_cdt||'|'||thoi_han_bao_hanh_thang from cong_trinh where ten='Cầu A'),'15|300000000|5|1900000000|0101234567|12','phục hồi đủ các trường hợp đồng, tạm ứng, bảo hành');
+select phuc_hoi_sao_luu((select jsonb_set(j,'{cong_trinh}',(select jsonb_agg(e - 'tam_ung_ty_le' - 'tam_ung_thuc_nhan' - 'bao_hanh_ty_le' - 'bao_hanh_trang_thai' - 'bao_hanh_da_hoan_tra' - 'ma_so_thue_cdt') from jsonb_array_elements(j->'cong_trinh') e)) from bk4));
+select t.eq((select count(*) from cong_trinh),2::bigint,'phục hồi tệp sao lưu cũ (chưa có các trường mới) không lỗi');
+
 \echo ===== TẤT CẢ KIỂM THỬ ĐẠT =====

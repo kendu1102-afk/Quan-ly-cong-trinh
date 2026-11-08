@@ -4,6 +4,7 @@ import { useDuLieu } from '../../lib/dulieu'
 import { useAuth } from '../../lib/auth'
 import type { CongTrinh } from '../../lib/ct'
 import { docSo, fmtNgay, fmtTien, homNay, so, tong } from '../../lib/tinh'
+import { tinhHopDong } from '../../lib/hopdong'
 import { Loi, Modal, Nut, The, Truong, o } from '../../components/ui'
 import { thongBao } from '../../lib/thongbao'
 
@@ -15,8 +16,10 @@ export default function ThanhToan({ cong }: { cong: CongTrinh }) {
   const q = useDuLieu<TT[]>(() => supabase.from('thanh_toan').select('*').eq('cong_trinh_id', cong.id).order('lan') as never, [cong.id], ['thanh_toan'], 'cache-tt-' + cong.id)
   const [sua, setSua] = useState<Partial<TT> | null>(null)
   const ds = q.data ?? []
-  const da = tong(ds.map((x) => so(x.gia_tri)))
-  const hd = so(cong.gia_tri_hop_dong)
+  const tt = tong(ds.map((x) => so(x.gia_tri)))
+  const tamUng = so(cong.tam_ung_thuc_nhan)
+  const k = tinhHopDong(cong); const hd = k.coSo
+  const da = tamUng + tt
   const chua = hd - da
   const xoa = async (x: TT) => {
     if (!confirm(`Xóa thanh toán lần ${x.lan} (${fmtTien(x.gia_tri)} đ)?`)) return
@@ -28,6 +31,12 @@ export default function ThanhToan({ cong }: { cong: CongTrinh }) {
     <The className="mt-3">
       <h3 className="mb-1 font-bold text-brand">💳 Thanh toán</h3>
       {q.loi && !q.cu && <Loi t="Chưa cài tính năng thanh toán (cần chạy tệp SQL 06 trên Supabase)." />}
+      {tamUng > 0 && (
+        <div className={hang}>
+          <div><b>Tạm ứng hợp đồng</b><div className="text-xs text-slate-500">{cong.ngay_nhan_tam_ung ? fmtNgay(cong.ngay_nhan_tam_ung) : 'chưa ghi ngày'} · sửa ở nút “Sửa” thông tin công trình</div></div>
+          <b className="num">{fmtTien(tamUng)} đ</b>
+        </div>
+      )}
       {!ds.length && !q.loi && <div className="py-2 text-slate-500">Chưa có lần thanh toán nào.</div>}
       {ds.map((x) => (
         <div key={x.id} className={hang}>
@@ -37,13 +46,13 @@ export default function ThanhToan({ cong }: { cong: CongTrinh }) {
         </div>
       ))}
       {isAdmin && <Nut mau="phu" className="mt-2 w-full" onClick={() => setSua({ lan: (ds.length ? Math.max(...ds.map((x) => x.lan)) : 0) + 1 })}>＋ Thêm lần thanh toán</Nut>}
-      <div className={hang + ' mt-1'}><span className="text-slate-600">Tổng đã thanh toán</span><b className="num text-ok">{fmtTien(da)} đ{hd > 0 && <span className="ml-1 text-sm font-medium text-slate-500">({((da / hd) * 100).toFixed(1)}%)</span>}</b></div>
+      <div className={hang + ' mt-1'}><span className="text-slate-600">Tổng đã nhận{tamUng > 0 ? ' (tạm ứng + thanh toán)' : ''}</span><b className="num text-ok">{fmtTien(da)} đ{hd > 0 && <span className="ml-1 text-sm font-medium text-slate-500">({((da / hd) * 100).toFixed(1)}%)</span>}</b></div>
       <div className="flex items-center justify-between gap-3 py-2">
         <span className="font-semibold text-slate-700">Số tiền chưa thanh toán</span>
         <b className={`num text-lg ${chua < 0 ? 'text-bad' : 'text-brand'}`}>{fmtTien(chua)} đ</b>
       </div>
       {chua < 0 && <div className="rounded-xl bg-red-50 p-2 text-sm text-bad">Tổng đã thanh toán đang vượt giá trị hợp đồng.</div>}
-      <div className="text-xs text-slate-500">Chưa thanh toán = Giá trị hợp đồng ({fmtTien(hd)} đ) − tổng các lần thanh toán.</div>
+      <div className="text-xs text-slate-500">Chưa thanh toán = {k.coQuyetToan ? 'Giá trị quyết toán' : 'Giá trị hợp đồng'} ({fmtTien(hd)} đ){tamUng > 0 ? ' − tạm ứng đã nhận' : ''} − tổng các lần thanh toán.</div>
       {sua && <FormTT x={sua} cong={cong.id} dong={() => setSua(null)} xong={() => { setSua(null); q.tai() }} />}
     </The>
   )

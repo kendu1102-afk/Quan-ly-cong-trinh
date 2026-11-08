@@ -2,7 +2,8 @@ import { NavLink, useParams } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useCT } from '../lib/ct'
 import { useAuth } from '../lib/auth'
-import { fmtNgay, fmtTien, TRANG_THAI } from '../lib/tinh'
+import { fmtNgay, fmtTien, loaiTT, TRANG_THAI } from '../lib/tinh'
+import { BH_TRANG_THAI, hanBaoHanh, tinhHopDong } from '../lib/hopdong'
 import { hanHopDong } from '../lib/han'
 import { Dang, Huy, Nut, Rong, The, TieuDe } from '../components/ui'
 import ChonCongTrinh from '../components/ChonCongTrinh'
@@ -60,20 +61,37 @@ export default function TrangCT() {
 
 function ThongTin({ ct, sua }: { ct: NonNullable<ReturnType<typeof useCT>['hienTai']>; sua: boolean }) {
   const { tai } = useCT(); const [mo, setMo] = useState(false)
-  const conHan = hanHopDong(ct)
-  const dong = (a: string, b: string) => <div className="flex justify-between gap-3 border-b py-2"><span className="text-slate-500">{a}</span><b className="text-right">{b || '—'}</b></div>
+  const conHan = hanHopDong(ct); const t = tinhHopDong(ct); const bh = hanBaoHanh(ct)
+  const dong = (a: string, b: string, tuTinh = false) => <div className="flex justify-between gap-3 border-b py-2"><span className="text-slate-500">{a}{tuTinh && <i className="text-xs"> (tự tính)</i>}</span><b className="num text-right">{b || '—'}</b></div>
+  const tien = (v: unknown) => fmtTien(v) + ' đ'
   return (
     <div>
       <TieuDe phai={sua && <Nut onClick={() => setMo(true)}>✏️ Sửa</Nut>}>{ct.ten}</TieuDe>
       <The>
-        <div className="mb-2"><Huy loai={ct.trang_thai === 'hoan_thanh' ? 'ok' : ct.trang_thai === 'tam_dung' ? 'xam' : 'xanh'}>{TRANG_THAI[ct.trang_thai]}</Huy></div>
-        {dong('Chủ đầu tư', ct.chu_dau_tu)}{dong('Địa điểm', ct.dia_diem)}
+        <div className="mb-2 flex flex-wrap items-center gap-2"><Huy loai={loaiTT(ct.trang_thai)}>{TRANG_THAI[ct.trang_thai] ?? ct.trang_thai}</Huy><h3 className="font-bold text-brand">Thông tin hợp đồng</h3></div>
+        {dong('Chủ đầu tư', ct.chu_dau_tu)}{dong('Mã số thuế chủ đầu tư', ct.ma_so_thue_cdt ?? '')}{dong('Địa điểm', ct.dia_diem)}
         {dong('Số hợp đồng', ct.so_hop_dong ?? '')}{dong('Ngày ký hợp đồng', fmtNgay(ct.ngay_ky_hop_dong))}
-        {dong('Giá trị hợp đồng', fmtTien(ct.gia_tri_hop_dong) + ' đ')}{dong('Tiến độ thực hiện theo hợp đồng', ct.tien_do ?? '')}
-        {dong('Ngày khởi công', fmtNgay(ct.ngay_khoi_cong))}{dong('Ngày hoàn thành theo hợp đồng', fmtNgay(ct.ngay_hoan_thanh_dk))}
+        {dong('Giá trị hợp đồng', tien(ct.gia_tri_hop_dong))}{dong('Thời gian thực hiện hợp đồng', ct.tien_do ?? '')}
+        {dong('Ngày bắt đầu thực hiện (khởi công)', fmtNgay(ct.ngay_khoi_cong))}{dong('Ngày hoàn thành theo hợp đồng', fmtNgay(ct.ngay_hoan_thanh_dk))}
         {conHan && <div className="flex justify-between gap-3 border-b py-2"><span className="text-slate-500">Thời hạn hợp đồng</span><Huy loai={conHan.loai}>{conHan.chu}</Huy></div>}
-        {dong('Ngày ký biên bản bàn giao đưa vào sử dụng', fmtNgay(ct.ngay_ky_bb_ban_giao))}
+        {dong('Ngày hoàn thành thực tế', fmtNgay(ct.ngay_hoan_thanh_thuc_te))}
         {dong('Năm thực hiện', String(ct.nam))}{dong('Ghi chú', ct.ghi_chu)}
+      </The>
+      <The className="mt-3">
+        <h3 className="mb-1 font-bold text-brand">Tạm ứng hợp đồng</h3>
+        {dong('Tỷ lệ tạm ứng', `${so(ct.tam_ung_ty_le)}%`)}{dong('Số tiền tạm ứng theo hợp đồng', tien(t.tamUngTheoHD), true)}
+        {dong('Số tiền tạm ứng thực tế đã nhận', tien(ct.tam_ung_thuc_nhan))}{dong('Ngày nhận tạm ứng', fmtNgay(ct.ngay_nhan_tam_ung))}
+      </The>
+      <The className="mt-3">
+        <h3 className="mb-1 font-bold text-brand">Bàn giao và bảo hành</h3>
+        {dong('Ngày ký biên bản nghiệm thu bàn giao', fmtNgay(ct.ngay_ky_bb_ban_giao))}
+        {dong('Giá trị quyết toán công trình', t.coQuyetToan ? tien(ct.gia_tri_quyet_toan) : 'Chưa quyết toán')}
+        {dong('Tỷ lệ bảo hành', `${so(ct.bao_hanh_ty_le)}% giá trị hợp đồng`)}{dong('Số tiền bảo hành', tien(t.bhTien), true)}
+        {dong('Ngày bắt đầu bảo hành', fmtNgay(t.batDauBH))}{dong('Thời hạn bảo hành', ct.thoi_han_bao_hanh_thang != null ? `${ct.thoi_han_bao_hanh_thang} tháng` : '')}
+        {dong('Ngày hoàn thành bảo hành', fmtNgay(t.ketThucBH), true)}
+        {bh && <div className="flex justify-between gap-3 border-b py-2"><span className="text-slate-500">Thời hạn bảo hành</span><Huy loai={bh.loai}>{bh.chu}</Huy></div>}
+        {dong('Trạng thái giải ngân tiền bảo hành', BH_TRANG_THAI[ct.bao_hanh_trang_thai ?? 'chua_den_han'] ?? '')}
+        {dong('Số tiền bảo hành đã được hoàn trả', tien(ct.bao_hanh_da_hoan_tra))}{dong('Số tiền đang bị giữ lại bảo hành', tien(t.bhGiuLai), true)}
       </The>
       <TienDoKhoi ct={ct} />
       <ThanhToan cong={ct} />

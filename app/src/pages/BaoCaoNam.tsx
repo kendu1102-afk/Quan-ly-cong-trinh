@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useDuLieu } from '../lib/dulieu'
 import { useCT } from '../lib/ct'
-import { fmtTien, so, tong, TRANG_THAI } from '../lib/tinh'
+import { fmtTien, loaiTT, so, tong, TRANG_THAI } from '../lib/tinh'
 import { Dang, Huy, Nut, Rong, The, TieuDe, o } from '../components/ui'
 import { CotNhom, Gantt, MAU_BD } from '../components/Bieudo'
 import { xuatExcel } from '../lib/excel'
@@ -42,7 +42,7 @@ export default function BaoCaoNam() {
       {!hang.length ? <Rong t={`Năm ${nam} chưa có công trình nào (xem “Năm thực hiện” của công trình).`} /> : <>
         <The><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-sm num">
           <thead><tr className="border-b text-left text-slate-500"><th className="p-1">STT</th><th>Công trình</th><th className="text-right">Giá trị HĐ</th><th className="text-right">Tổng VT</th><th className="text-right">VT có HĐ</th><th className="text-right">VT không HĐ</th><th className="text-right">Tổng CP</th><th className="text-right">CP có HĐ/CT</th><th className="text-right">CP HĐKV</th><th className="text-right">CP không CT</th><th>Tình trạng</th></tr></thead>
-          <tbody>{hang.map((h, i) => <tr key={h.cong_trinh_id} className="border-b"><td className="p-1">{i + 1}</td><td className="font-semibold">{h.ten}</td><td className="text-right">{fmtTien(h.gia_tri_hop_dong)}</td><td className="text-right">{fmtTien(h.vt_tong)}</td><td className="text-right">{fmtTien(h.vt_co_hd)}</td><td className="text-right">{fmtTien(h.vt_khong_hd)}</td><td className="text-right">{fmtTien(h.cp_tong)}</td><td className="text-right">{fmtTien(h.cp_co_hd)}</td><td className="text-right">{fmtTien(h.cp_hdkv)}</td><td className="text-right">{fmtTien(h.cp_khong_ct)}</td><td><Huy loai={h.trang_thai === 'hoan_thanh' ? 'ok' : h.trang_thai === 'tam_dung' ? 'xam' : 'xanh'}>{TRANG_THAI[h.trang_thai]}</Huy></td></tr>)}</tbody>
+          <tbody>{hang.map((h, i) => <tr key={h.cong_trinh_id} className="border-b"><td className="p-1">{i + 1}</td><td className="font-semibold">{h.ten}</td><td className="text-right">{fmtTien(h.gia_tri_hop_dong)}</td><td className="text-right">{fmtTien(h.vt_tong)}</td><td className="text-right">{fmtTien(h.vt_co_hd)}</td><td className="text-right">{fmtTien(h.vt_khong_hd)}</td><td className="text-right">{fmtTien(h.cp_tong)}</td><td className="text-right">{fmtTien(h.cp_co_hd)}</td><td className="text-right">{fmtTien(h.cp_hdkv)}</td><td className="text-right">{fmtTien(h.cp_khong_ct)}</td><td><Huy loai={loaiTT(h.trang_thai)}>{TRANG_THAI[h.trang_thai]}</Huy></td></tr>)}</tbody>
           <tfoot><tr className="font-bold"><td colSpan={2} className="p-1">TỔNG</td><td className="text-right">{fmtTien(S('gia_tri_hop_dong'))}</td><td className="text-right">{fmtTien(S('vt_tong'))}</td><td className="text-right">{fmtTien(S('vt_co_hd'))}</td><td className="text-right">{fmtTien(S('vt_khong_hd'))}</td><td className="text-right">{fmtTien(S('cp_tong'))}</td><td className="text-right">{fmtTien(S('cp_co_hd'))}</td><td className="text-right">{fmtTien(S('cp_hdkv'))}</td><td className="text-right">{fmtTien(S('cp_khong_ct'))}</td><td /></tr></tfoot>
         </table></div></The>
         <The><h3 className="mb-1 font-bold text-brand">Giá trị hợp đồng</h3><CotNhom du_lieu={bd} chuoi={[{ khoa: 'hd', ten: 'Hợp đồng', mau: MAU_BD.xanh }]} /></The>
